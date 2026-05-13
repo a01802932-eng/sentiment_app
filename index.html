@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SEC Sentiment Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #f4f3ef;
+  --surface:  #ffffff;
+  --border:   #dddbd3;
+  --accent:   #0f172a;
+  --blue:     #1d4ed8;
+  --blue-lt:  #eff6ff;
+  --text:     #1a1a1a;
+  --muted:    #64748b;
+  --green:    #15803d; --green-bg: #f0fdf4; --green-bd: #86efac;
+  --red:      #b91c1c; --red-bg:   #fef2f2; --red-bd:   #fca5a5;
+  --yellow:   #92400e; --yel-bg:   #fffbeb; --yel-bd:   #fcd34d;
+  --orange:   #9a3412; --ora-bg:   #fff7ed; --ora-bd:   #fdba74;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+  --r: 10px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 16px 80px;
+}
+
+/* ── header ── */
+.header { text-align: center; margin-bottom: 40px; max-width: 640px; }
+.chip {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--blue);
+  background: var(--blue-lt);
+  border: 1px solid #bfdbfe;
+  border-radius: 99px;
+  padding: 3px 12px;
+  margin-bottom: 16px;
+}
+h1 {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  margin-bottom: 10px;
+}
+.subtitle { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+
+/* ── cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 28px 32px;
+  width: 100%;
+  max-width: 760px;
+  margin-bottom: 20px;
+}
+.card-title {
+  font-family: var(--mono);
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-title span { font-size: .85rem; }
+
+/* ── upload zone ── */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--r);
+  padding: 40px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.drag { border-color: var(--blue); background: var(--blue-lt); }
+.drop-zone input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.drop-icon { font-size: 2rem; margin-bottom: 10px; }
+.drop-text { font-size: .9rem; color: var(--muted); }
+.drop-text strong { color: var(--blue); }
+.drop-formats {
+  font-family: var(--mono);
+  font-size: .7rem;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+/* ── file info bar ── */
+.file-bar {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--blue-lt);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--r);
+  margin-top: 14px;
+  font-size: .85rem;
+}
+.file-bar.visible { display: flex; }
+.file-bar .fname { font-family: var(--mono); font-weight: 500; flex: 1; }
+.file-bar .fmeta { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+
+/* ── sections grid ── */
+.sections-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+.sec-btn {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .2s, background .2s, transform .15s;
+  font-family: var(--sans);
+}
+.sec-btn:hover { border-color: var(--blue); background: var(--blue-lt); transform: translateY(-1px); }
+.sec-btn.active { border-color: var(--blue); background: var(--blue-lt); }
+.sec-btn.done { border-color: var(--green); background: var(--green-bg); }
+.sec-name { font-size: .82rem; font-weight: 600; margin-bottom: 4px; }
+.sec-meta { font-family: var(--mono); font-size: .68rem; color: var(--muted); }
+.sec-badge {
+  display: inline-block;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: .65rem;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+/* ── analyze button ── */
+.analyze-btn {
+  margin-top: 18px;
+  width: 100%;
+  padding: 14px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r);
+  font-family: var(--sans);
+  font-size: .95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity .2s, transform .15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.analyze-btn:hover:not(:disabled) { opacity: .85; transform: translateY(-1px); }
+.analyze-btn:disabled { opacity: .4; cursor: not-allowed; }
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  display: none;
+}
+.loading .spinner { display: block; }
+.loading .btn-text { display: none; }
+
+/* ── result card ── */
+.result-card {
+  display: none;
+  width: 100%;
+  max-width: 760px;
+  animation: slideUp .35s ease both;
+}
+.result-card.visible { display: block; }
+
+.sentiment-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.sentiment-badge {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  padding: 6px 18px;
+  border-radius: 99px;
+  text-transform: capitalize;
+}
+.sentiment-badge.positive { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-bd); }
+.sentiment-badge.negative { background: var(--red-bg);   color: var(--red);   border: 1px solid var(--red-bd); }
+.sentiment-badge.neutral  { background: var(--yel-bg);   color: var(--yellow);border: 1px solid var(--yel-bd); }
+.sentiment-badge.mixed    { background: var(--ora-bg);   color: var(--orange);border: 1px solid var(--ora-bd); }
+
+.method-tag {
+  font-family: var(--mono);
+  font-size: .68rem;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 3px 10px;
+  letter-spacing: .08em;
+}
+.result-section-name {
+  font-family: var(--mono);
+  font-size: .75rem;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+/* ── probability bars ── */
+.bars { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+.bar-row { display: grid; grid-template-columns: 130px 1fr 52px; align-items: center; gap: 10px; }
+.bar-label { font-family: var(--mono); font-size: .78rem; text-transform: capitalize; }
+.bar-track { background: var(--bg); border-radius: 99px; height: 8px; overflow: hidden; }
+.bar-fill  { height: 100%; border-radius: 99px; transition: width .6s ease; }
+.bar-fill.positive { background: var(--green); }
+.bar-fill.negative { background: var(--red); }
+.bar-fill.neutral  { background: #eab308; }
+.bar-fill.mixed    { background: #f97316; }
+.bar-pct { font-family: var(--mono); font-size: .78rem; color: var(--muted); text-align: right; }
+
+/* ── logit comparison (método notebook) ── */
+.logit-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 16px 20px;
+}
+.logit-title {
+  font-family: var(--mono);
+  font-size: .68rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.logit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: .82rem;
+  margin-bottom: 6px;
+}
+.logit-row:last-child { margin-bottom: 0; }
+.logit-val { font-weight: 600; }
+.logit-val.win { color: var(--blue); }
+
+/* ── error ── */
+.error-box {
+  display: none;
+  margin-top: 16px;
+  background: var(--red-bg);
+  border: 1px solid var(--red-bd);
+  border-radius: var(--r);
+  padding: 12px 16px;
+  font-family: var(--mono);
+  font-size: .8rem;
+  color: var(--red);
+}
+.error-box.visible { display: block; }
+
+/* ── footer ── */
+footer {
+  margin-top: 40px;
+  font-family: var(--mono);
+  font-size: .72rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ── animations ── */
+@keyframes spin    { to { transform: rotate(360deg); } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="chip">Qwen2-0.5B · Zero-shot logits</div>
+  <h1>SEC Sentiment Analyzer</h1>
+  <p class="subtitle">Sube un archivo 10-K o 10-Q. El modelo detecta las secciones automáticamente y analiza el sentimiento usando el método de logits del notebook.</p>
+</div>
+
+<!-- Upload card -->
+<div class="card">
+  <div class="card-title"><span>📂</span> Paso 1 — Subir archivo SEC</div>
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".pdf,.txt" onchange="handleFile(this.files[0])"/>
+    <div class="drop-icon">📄</div>
+    <div class="drop-text">Arrastra tu archivo aquí o <strong>haz clic para seleccionar</strong></div>
+    <div class="drop-formats">Formatos aceptados: PDF · TXT</div>
+  </div>
+  <div class="file-bar" id="fileBar">
+    <span>✅</span>
+    <span class="fname" id="fileName">—</span>
+    <span class="fmeta" id="fileMeta">—</span>
+  </div>
+  <div class="error-box" id="uploadError"></div>
+</div>
+
+<!-- Sections card -->
+<div class="card" id="sectionsCard" style="display:none">
+  <div class="card-title"><span>📑</span> Paso 2 — Seleccionar sección</div>
+  <div class="sections-grid" id="sectionsGrid"></div>
+  <button class="analyze-btn" id="analyzeBtn" disabled onclick="doAnalyze()">
+    <span class="btn-text">Analizar sentimiento</span>
+    <div class="spinner"></div>
+  </button>
+  <div class="error-box" id="analyzeError"></div>
+</div>
+
+<!-- Result card -->
+<div class="result-card card" id="resultCard">
+  <div class="card-title"><span>🔬</span> Resultado del análisis</div>
+
+  <div class="sentiment-header">
+    <div class="sentiment-badge" id="sentBadge">—</div>
+    <div class="method-tag">método notebook: logit[positive] vs logit[negative]</div>
+    <div class="result-section-name" id="resultSectionName"></div>
+  </div>
+
+  <div class="bars" id="barsContainer"></div>
+
+  <div class="logit-box">
+    <div class="logit-title">Logits brutos (igual que el notebook)</div>
+    <div class="logit-row">
+      <span>logit[" positive"] (ID 6785)</span>
+      <span class="logit-val" id="posLogit">—</span>
+    </div>
+    <div class="logit-row">
+      <span>logit[" negative"] (ID 8225)</span>
+      <span class="logit-val" id="negLogit">—</span>
+    </div>
+    <div class="logit-row" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border)">
+      <span>Conclusión binaria</span>
+      <span class="logit-val" id="binaryResult">—</span>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Backend: Flask · Modelo: Qwen/Qwen2-0.5B · Puerto: 5001 · Método: zero-shot logits
+</footer>
+
+<script>
+const API = "http://localhost:5001";
+let selectedSection = null;
+let sections = [];
+
+// ── Drag & drop ──────────────────────────────────────────────────────────────
+const dz = document.getElementById("dropZone");
+dz.addEventListener("dragover",  e => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("drag");
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+async function handleFile(file) {
+  if (!file) return;
+  showUploadError("");
+
+  const fd = new FormData();
+  fd.append("file", file);
+
+  try {
+    const res  = await fetch(`${API}/upload`, { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "Error al subir");
+
+    // file bar
+    document.getElementById("fileName").textContent = data.filename;
+    document.getElementById("fileMeta").textContent =
+      `${data.total_words.toLocaleString()} palabras · ${data.sections.length} secciones detectadas`;
+    document.getElementById("fileBar").classList.add("visible");
+
+    // sections
+    sections = data.sections;
+    renderSections(sections);
+    document.getElementById("sectionsCard").style.display = "block";
+    document.getElementById("resultCard").classList.remove("visible");
+    selectedSection = null;
+    document.getElementById("analyzeBtn").disabled = true;
+  } catch (err) {
+    showUploadError("Error: " + err.message);
+  }
+}
+
+function renderSections(secs) {
+  const grid = document.getElementById("sectionsGrid");
+  grid.innerHTML = secs.map(s => `
+    <button class="sec-btn" id="sec_${esc(s.name)}" onclick="selectSection('${esc(s.name)}')">
+      <div class="sec-name">${esc(s.name)}</div>
+      <div class="sec-meta">${s.word_count.toLocaleString()} palabras</div>
+    </button>`).join("");
+}
+
+function selectSection(name) {
+  selectedSection = name;
+  document.querySelectorAll(".sec-btn").forEach(b => b.classList.remove("active"));
+  const btn = document.getElementById(`sec_${name}`);
+  if (btn) btn.classList.add("active");
+  document.getElementById("analyzeBtn").disabled = false;
+  showAnalyzeError("");
+}
+
+// ── Analyze ───────────────────────────────────────────────────────────────────
+async function doAnalyze() {
+  if (!selectedSection) return;
+  const btn = document.getElementById("analyzeBtn");
+  btn.disabled = true;
+  btn.classList.add("loading");
+  showAnalyzeError("");
+
+  try {
+    const res  = await fetch(`${API}/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ section: selectedSection }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "Error al analizar");
+
+    renderResult(data, selectedSection);
+
+    // mark section as done
+    const secBtn = document.getElementById(`sec_${selectedSection}`);
+    if (secBtn) {
+      secBtn.classList.remove("active");
+      secBtn.classList.add("done");
+      const label = sentLabel(data.sentiment);
+      secBtn.innerHTML += `<div><span class="sec-badge" style="background:${label.bg};color:${label.color};border:1px solid ${label.bd}">${label.emoji} ${data.sentiment}</span></div>`;
+    }
+  } catch (err) {
+    showAnalyzeError("Error: " + err.message + " — ¿está corriendo el servidor Flask?");
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("loading");
+  }
+}
+
+function renderResult(data, section) {
+  const card = document.getElementById("resultCard");
+  card.classList.add("visible");
+
+  // badge
+  const badge = document.getElementById("sentBadge");
+  const label = sentLabel(data.sentiment);
+  badge.textContent = `${label.emoji} ${data.sentiment}`;
+  badge.className   = `sentiment-badge ${data.sentiment}`;
+
+  document.getElementById("resultSectionName").textContent = section;
+
+  // bars
+  const order = ["positive", "negative", "neutral", "mixed"];
+  document.getElementById("barsContainer").innerHTML = order.map(k => {
+    const pct = (data.scores[k] || 0).toFixed(1);
+    return `
+    <div class="bar-row">
+      <span class="bar-label">${k}</span>
+      <div class="bar-track">
+        <div class="bar-fill ${k}" style="width:${pct}%"></div>
+      </div>
+      <span class="bar-pct">${pct}%</span>
+    </div>`;
+  }).join("");
+
+  // logits
+  const posWins = data.pos_logit > data.neg_logit;
+  document.getElementById("posLogit").textContent = data.pos_logit;
+  document.getElementById("negLogit").textContent = data.neg_logit;
+  document.getElementById("posLogit").className = "logit-val" + (posWins  ? " win" : "");
+  document.getElementById("negLogit").className = "logit-val" + (!posWins ? " win" : "");
+  document.getElementById("binaryResult").textContent =
+    posWins ? "✅ POSITIVE (logit positivo mayor)" : "✅ NEGATIVE (logit negativo mayor)";
+
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ── helpers ───────────────────────────────────────────────────────────────────
+function sentLabel(s) {
+  const map = {
+    positive: { emoji: "🟢", color: "#15803d", bg: "#f0fdf4", bd: "#86efac" },
+    negative: { emoji: "🔴", color: "#b91c1c", bg: "#fef2f2", bd: "#fca5a5" },
+    neutral:  { emoji: "🟡", color: "#92400e", bg: "#fffbeb", bd: "#fcd34d" },
+    mixed:    { emoji: "🟠", color: "#9a3412", bg: "#fff7ed", bd: "#fdba74" },
+  };
+  return map[s] || map.neutral;
+}
+
+function esc(s) { return s.replace(/['"&<>]/g, c => ({'\'':'&#39;','"':'&quot;','&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function showUploadError(msg) {
+  const b = document.getElementById("uploadError");
+  b.textContent = msg; b.className = msg ? "error-box visible" : "error-box";
+}
+function showAnalyzeError(msg) {
+  const b = document.getElementById("analyzeError");
+  b.textContent = msg; b.className = msg ? "error-box visible" : "error-box";
+}
+</script>
+</body>
+</html>
