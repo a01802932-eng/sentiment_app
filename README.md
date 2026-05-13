@@ -1,5 +1,7 @@
 # SEC Sentiment Analyzer
 
+![App Screenshot](screenshot.png)
+
 Analiza el sentimiento de archivos SEC (10-K, 10-Q) usando **Qwen/Qwen2-0.5B**  
 con el método de **logits zero-shot** del notebook `text_models.ipynb`.
 
